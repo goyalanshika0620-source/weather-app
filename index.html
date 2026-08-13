@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Weather — current conditions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1B2333;
+    --paper:#F3F6FB;
+    --accent:#FF8A5C;
+    --sky-deep:#2B3A67;
+    --sky-mid:#5C7AEA;
+    --mist:#C9D6EA;
+    --line: rgba(27,35,51,0.12);
+    --sky-a: #6EA8E0;
+    --sky-b: #2B3A67;
+    --transition-sky: 900ms ease;
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{ height:100%; margin:0; }
+
+  body{
+    font-family:'Inter', sans-serif;
+    color:var(--ink);
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:32px 20px;
+    background: linear-gradient(160deg, var(--sky-a) 0%, var(--sky-b) 70%);
+    transition: background var(--transition-sky);
+    position:relative;
+    overflow:hidden;
+  }
+
+  /* drifting cloud layer — pure decoration, quiet by design */
+  .cloud-field{
+    position:absolute; inset:0; pointer-events:none; opacity:0.35;
+  }
+  .cloud-field span{
+    position:absolute; border-radius:50%;
+    background:#fff; filter:blur(2px);
+    animation: drift 40s linear infinite;
+  }
+
+  @keyframes drift{
+    from{ transform:translateX(-10vw); }
+    to{ transform:translateX(110vw); }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .cloud-field span{ animation:none; }
+  }
+
+  .app{
+    width:100%;
+    max-width:420px;
+    position:relative;
+    z-index:1;
+  }
+
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:rgba(255,255,255,0.75);
+    margin:0 0 10px 4px;
+  }
+
+  form{
+    display:flex;
+    gap:8px;
+    margin-bottom:18px;
+  }
+
+  input[type="text"]{
+    flex:1;
+    padding:14px 16px;
+    border-radius:12px;
+    border:1px solid rgba(255,255,255,0.35);
+    background:rgba(255,255,255,0.14);
+    color:#fff;
+    font-family:'Inter', sans-serif;
+    font-size:15px;
+    outline:none;
+    backdrop-filter: blur(6px);
+  }
+  input[type="text"]::placeholder{ color:rgba(255,255,255,0.65); }
+  input[type="text"]:focus{
+    border-color:#fff;
+    box-shadow:0 0 0 3px rgba(255,255,255,0.18);
+  }
+
+  button{
+    padding:14px 20px;
+    border:none;
+    border-radius:12px;
+    background:var(--accent);
+    color:#1B2333;
+    font-family:'Inter', sans-serif;
+    font-weight:600;
+    font-size:14px;
+    cursor:pointer;
+    transition:transform 120ms ease, filter 120ms ease;
+  }
+  button:hover{ filter:brightness(1.06); }
+  button:active{ transform:scale(0.97); }
+  button:focus-visible, input:focus-visible{
+    outline:2px solid #fff;
+    outline-offset:2px;
+  }
+  button:disabled{ opacity:0.6; cursor:progress; }
+
+  .card{
+    background:var(--paper);
+    border-radius:20px;
+    padding:28px 26px 22px;
+    box-shadow:0 20px 50px rgba(15,20,35,0.35);
+  }
+
+  .card-top{
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:12px;
+  }
+
+  .place{
+    font-size:15px;
+    font-weight:600;
+    margin:0;
+  }
+  .place .country{
+    font-weight:400;
+    color:#6B7690;
+    font-size:13px;
+    display:block;
+    margin-top:2px;
+    font-family:'IBM Plex Mono', monospace;
+    letter-spacing:0.02em;
+  }
+
+  .condition-badge{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    letter-spacing:0.04em;
+    color:var(--sky-deep);
+    background:var(--mist);
+    padding:6px 10px;
+    border-radius:999px;
+    white-space:nowrap;
+  }
+
+  .temp-row{
+    display:flex;
+    align-items:baseline;
+    gap:14px;
+    margin:22px 0 4px;
+  }
+
+  .temp{
+    font-family:'Fraunces', serif;
+    font-weight:500;
+    font-size:76px;
+    line-height:1;
+    letter-spacing:-0.02em;
+  }
+  .temp sup{
+    font-size:0.4em;
+    font-weight:400;
+    margin-left:2px;
+  }
+
+  .feels{
+    font-size:13px;
+    color:#6B7690;
+    font-family:'IBM Plex Mono', monospace;
+  }
+
+  .desc{
+    font-size:16px;
+    text-transform:capitalize;
+    margin:2px 0 20px;
+    color:var(--ink);
+  }
+
+  .readout{
+    display:grid;
+    grid-template-columns:1fr 1fr 1fr;
+    border-top:1px solid var(--line);
+    padding-top:16px;
+  }
+
+  .readout div{
+    text-align:center;
+    border-right:1px solid var(--line);
+  }
+  .readout div:last-child{ border-right:none; }
+
+  .readout .val{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:16px;
+    font-weight:500;
+  }
+  .readout .lab{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    color:#8892A8;
+    margin-top:4px;
+  }
+
+  .state{
+    color:#fff;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    text-align:center;
+    padding:20px 10px;
+  }
+  .state.error{ color:#FFD9C8; }
+
+  .icon{ width:38px; height:38px; flex-shrink:0; }
+</style>
+</head>
+<body>
+
+<div class="cloud-field" aria-hidden="true">
+  <span style="width:180px;height:60px;top:8%;left:0;animation-delay:0s;"></span>
+  <span style="width:120px;height:44px;top:22%;left:0;animation-delay:-14s;"></span>
+  <span style="width:220px;height:70px;top:65%;left:0;animation-delay:-27s;"></span>
+</div>
+
+<div class="app">
+  <p class="eyebrow">Current conditions</p>
+
+  <form id="search-form">
+    <input
+      type="text"
+      id="city-input"
+      placeholder="Enter a city — e.g. Lucknow"
+      autocomplete="off"
+      required
+    />
+    <button type="submit" id="search-btn">Check</button>
+  </form>
+
+  <div id="result">
+    <div class="state">Search a city to see its current weather.</div>
+  </div>
+</div>
+
+<script>
+
+
+const form      = document.getElementById('search-form');
+const cityInput = document.getElementById('city-input');
+const resultEl  = document.getElementById('result');
+const searchBtn = document.getElementById('search-btn');
+
+// openweatherapp API key
+
+const API_KEY = '51bc33067bf3e0e9189a79d3c1c8c9a8';
+
+// Maps OpenWeatherMap's condition groups to a sky-gradient pair + a simple inline icon.
+// Group codes: https://openweathermap.org/weather-conditions
+function skyForCondition(main, isNight){
+  const skies = {
+    Clear:        { a: isNight ? '#1F2A52' : '#6EA8E0', b: isNight ? '#0B1130' : '#2B3A67' },
+    Clouds:       { a: '#8FA3C4', b: '#3E4A63' },
+    Rain:         { a: '#5A6B87', b: '#232B3D' },
+    Drizzle:      { a: '#6C7F9C', b: '#2B3547' },
+    Thunderstorm: { a: '#3A3554', b: '#15121F' },
+    Snow:         { a: '#D9E4F2', b: '#8FA3C4' },
+    Mist:         { a: '#AEB9C7', b: '#5C6577' },
+    default:      { a: '#6EA8E0', b: '#2B3A67' }
+  };
+  return skies[main] || skies.default;
+}
+
+function iconFor(main){
+  const stroke = 'var(--sky-deep)';
+  const icons = {
+    Clear: `<circle cx="19" cy="19" r="9" fill="${stroke}"/>`,
+    Clouds: `<ellipse cx="19" cy="22" rx="14" ry="9" fill="${stroke}"/>`,
+    Rain: `<ellipse cx="19" cy="16" rx="13" ry="8" fill="${stroke}"/><line x1="12" y1="28" x2="10" y2="34" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round"/><line x1="19" y1="28" x2="17" y2="34" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round"/><line x1="26" y1="28" x2="24" y2="34" stroke="${stroke}" stroke-width="2.5" stroke-linecap="round"/>`,
+    Thunderstorm: `<ellipse cx="19" cy="14" rx="13" ry="8" fill="${stroke}"/><polygon points="20,22 14,32 19,32 16,38 26,26 20,26" fill="${stroke}"/>`,
+    Snow: `<circle cx="12" cy="22" r="2" fill="${stroke}"/><circle cx="19" cy="26" r="2" fill="${stroke}"/><circle cx="26" cy="22" r="2" fill="${stroke}"/><circle cx="19" cy="16" r="2" fill="${stroke}"/>`,
+    default: `<ellipse cx="19" cy="20" rx="13" ry="9" fill="${stroke}"/>`
+  };
+  const body = icons[main] || icons.default;
+  return `<svg class="icon" viewBox="0 0 38 38" xmlns="http://www.w3.org/2000/svg">${body}</svg>`;
+}
+
+function setSky(main, isNight){
+  const { a, b } = skyForCondition(main, isNight);
+  document.body.style.setProperty('--sky-a', a);
+  document.body.style.setProperty('--sky-b', b);
+}
+
+function showLoading(city){
+  resultEl.innerHTML = `<div class="state">Fetching conditions for “${city}”…</div>`;
+}
+
+function showError(message){
+  resultEl.innerHTML = `<div class="state error">${message}</div>`;
+}
+
+function showWeather(data){
+  // --- This is the JSON-parsing step: pulling named fields out of the response object ---
+  const city      = data.name;
+  const country   = data.sys && data.sys.country ? data.sys.country : '';
+  const temp      = Math.round(data.main.temp);
+  const feelsLike = Math.round(data.main.feels_like);
+  const humidity  = data.main.humidity;
+  const windSpeed = data.wind ? Math.round(data.wind.speed) : '—';
+  const condition = data.weather[0];   // { main: "Clouds", description: "scattered clouds", ... }
+
+  const now = Math.floor(Date.now() / 1000);
+  const isNight = data.sys && (now < data.sys.sunrise || now > data.sys.sunset);
+
+  setSky(condition.main, isNight);
+
+  resultEl.innerHTML = `
+    <div class="card">
+      <div class="card-top">
+        <p class="place">${city}<span class="country">${country}</span></p>
+        <span class="condition-badge">${iconFor(condition.main)} ${condition.main}</span>
+      </div>
+
+      <div class="temp-row">
+        <span class="temp">${temp}<sup>°C</sup></span>
+        <span class="feels">feels like ${feelsLike}°C</span>
+      </div>
+      <p class="desc">${condition.description}</p>
+
+      <div class="readout">
+        <div>
+          <div class="val">${humidity}%</div>
+          <div class="lab">Humidity</div>
+        </div>
+        <div>
+          <div class="val">${windSpeed} m/s</div>
+          <div class="lab">Wind</div>
+        </div>
+        <div>
+          <div class="val">${data.main.pressure}</div>
+          <div class="lab">hPa</div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function getWeather(city){
+  if(!API_KEY || API_KEY === 'YOUR_API_KEY_HERE'){
+    showError('Set your OpenWeatherMap API key in the API_KEY constant in the code.');
+    return;
+  }
+
+  showLoading(city);
+  searchBtn.disabled = true;
+
+  // --- The actual fetch() + JSON parsing ---
+  const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&units=metric&appid=${API_KEY}`;
+
+  try {
+    const response = await fetch(url);
+    const data = await response.json();
+
+    if(!response.ok){
+      // OpenWeatherMap puts a human-readable message in data.message on errors (404 city not found, 401 bad key, etc.)
+      throw new Error(data.message || `Request failed (${response.status})`);
+    }
+
+    showWeather(data);
+  } catch (err) {
+    showError(`Couldn't get weather: ${err.message}`);
+  } finally {
+    searchBtn.disabled = false;
+  }
+}
+
+form.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const city = cityInput.value.trim();
+  if(city) getWeather(city);
+});
+</script>
+
+</body>
+</html>
